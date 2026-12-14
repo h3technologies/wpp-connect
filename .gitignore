@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# WPPConnect session tokens and browser data (contain WhatsApp login credentials)
+tokens/
+userDataDir/
+wppconnect_tokens/
+
+# Backup / editor save files
+*.save
+*.bak
+*.swp
+*~
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pm2-*.log
+
+# PM2
+.pm2/
+
+# Uploads / temp files
+uploads/
+tmp/
+temp/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+
+# Coverage / build output
+coverage/
+dist/
+build/
