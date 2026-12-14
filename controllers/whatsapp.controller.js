@@ -1,4 +1,4 @@
-import { sessions, createSession } from "../utils/whatsapp.utils.js"
+import { sessions, createSession, closeSession, removeSessionFiles } from "../utils/whatsapp.utils.js"
 import Device from '../models/device.model.js';
 import ErrorHandler from '../utils/errorhandler.utils.js';
 import Message from "../models/message.model.js";
@@ -22,19 +22,19 @@ const getQr = async (req, res, next) => {
 };
 
 const getCode = async (req, res, next) => {
-  const { apikey,phone } = req.query;
+  const { apikey, phone } = req.query;
 
   try {
     if (sessions[apikey]) {
       return next(new ErrorHandler('Session is already connected', 404));
     }
 
-    if(!phone || !apikey){
+    if (!phone || !apikey) {
       return next(new ErrorHandler('phone and apikey is required fields', 404));
     }
-    const result = await createSession(apikey,phone);
+    const result = await createSession(apikey, phone);
 
-    return res.status(201).json({ success: true, code:result.code });
+    return res.status(201).json({ success: true, code: result.code });
   } catch (error) {
     console.error('Error generating session/QR:', error);
     return next(new ErrorHandler(error.message, 500));
@@ -51,14 +51,16 @@ const sendMessage = async (req, res, next) => {
     const session = sessions[apikey];
     if (!session) return next(new ErrorHandler("Whatsapp session not found", 404))
 
-    const device = await Device.findOne({ apikey })
+    const device = await Device.findOne({ apikey }).sort({ status: 1 })
     if (!device) return next(new ErrorHandler("Whatsapp Device session not found", 404))
     if (device.status == 'Disconnected') return next(new ErrorHandler("Whatsapp session disconnected", 400));
 
     const check = await session.checkNumberStatus(`${to}@c.us`);
 
-    if (!check || !check.canReceiveMessage) return res.status(404).json({ success: false,
- message: "Number not found on whatsapp",isExist:false });
+    if (!check || !check.canReceiveMessage) return res.status(404).json({
+      success: false,
+      message: "Number not found on whatsapp", isExist: false
+    });
 
     const findMessage = await Message.findOne({ to, msg });
     if (findMessage) return res.status(200).json({ success: true, message: "Message sent successfully" });
@@ -90,13 +92,15 @@ const sendList = async (req, res, next) => {
     const session = sessions[apikey];
     if (!session) return next(new ErrorHandler("Whatsapp session not found", 404))
 
-    const device = await Device.findOne({ apikey })
+    const device = await Device.findOne({ apikey }).sort({ status: 1 })
     if (!device) return next(new ErrorHandler("Whatsapp Device session not found", 404))
     if (device.status == 'Disconnected') return next(new ErrorHandler("Whatsapp session disconnected", 400));
 
     const check = await session.checkNumberStatus(`${to}@c.us`);
-    if (!check || !check.canReceiveMessage) return res.status(404).json({ success: false,
- message: "Number not found on whatsapp",isExist:false });
+    if (!check || !check.canReceiveMessage) return res.status(404).json({
+      success: false,
+      message: "Number not found on whatsapp", isExist: false
+    });
 
     const findMessage = await Message.findOne({ to, msg });
     if (findMessage) return res.status(200).json({ success: true, message: "Message sent successfully" });
@@ -150,13 +154,15 @@ const sendPoll = async (req, res, next) => {
     const session = sessions[apikey];
     if (!session) return next(new ErrorHandler("Whatsapp session not found", 404))
 
-    const device = await Device.findOne({ apikey })
+    const device = await Device.findOne({ apikey }).sort({ status: 1 })
     if (!device) return next(new ErrorHandler("Whatsapp Device session not found", 404))
     if (device.status == 'Disconnected') return next(new ErrorHandler("Whatsapp session disconnected", 400));
 
     const check = await session.checkNumberStatus(`${to}@c.us`);
-    if (!check || !check.canReceiveMessage) return res.status(404).json({ success: false,
- message: "Number not found on whatsapp",isExist:false });
+    if (!check || !check.canReceiveMessage) return res.status(404).json({
+      success: false,
+      message: "Number not found on whatsapp", isExist: false
+    });
 
     const findMessage = await Message.findOne({ to, msg });
     if (findMessage) return res.status(200).json({ success: true, message: "Message sent successfully" });
@@ -196,15 +202,16 @@ const deleteDevice = async (req, res, next) => {
     const device = await Device.findOneAndDelete({ apikey })
     if (!device) return next(new ErrorHandler("Whatsapp session not found", 404))
 
-    const session = sessions[apikey];
-
-    if (session) {
-    }
-    
     res.status(200).json({ success: true, message: ' Device deleted successfully' });
-    
-    await session.logout();
-    delete sessions[apikey];
+
+    // After responding: log out of WhatsApp, close the browser and delete
+    // tokens/<apikey>. No status webhook here, same as before.
+    try {
+      await closeSession(apikey, 'device deleted', { logout: true, notify: false });
+      await removeSessionFiles(apikey);
+    } catch (cleanupError) {
+      console.log(`Cleanup after deleting ${apikey} failed:`, cleanupError.message);
+    }
   } catch (err) {
     next(new ErrorHandler(err.message, 404))
   }
@@ -234,7 +241,7 @@ const deviceStatus = async (req, res, next) => {
     if (!session) return next(new ErrorHandler("Whatsapp session not found", 404))
 
 
-    const device = await Device.findOne({ apikey }, 'status')
+    const device = await Device.findOne({ apikey }, 'status').sort({ status: 1 })
     if (!device) return next(new ErrorHandler("Whatsapp device session not found", 404))
 
 
@@ -253,7 +260,7 @@ const whatsappController = {
   sendPoll,
   deleteDevice,
   getAllDevices,
-  deviceStatus ,
+  deviceStatus,
 };
 
 export default whatsappController;

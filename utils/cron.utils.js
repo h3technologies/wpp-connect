@@ -5,6 +5,7 @@ import Device from "../models/device.model.js";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
+import { sessions, pending, TOKENS_DIR, removeSessionFiles, sessionFolderName, syncDeviceStatus } from "./whatsapp.utils.js";
 
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,7 +29,8 @@ export const formatDate =(date)=> {
 export const createCrons = async () => {
   const cronsArr = [
     { name: "Delete Logs" },
-    { name: "Delete Session Dir" }
+    { name: "Delete Session Dir" },
+    { name: "Sync Device Status" }
   ];
 
   for (const cronItem of cronsArr) {
@@ -39,6 +41,9 @@ export const createCrons = async () => {
       console.log(`Cron created: ${cronItem.name}`);
     }
   }
+
+  // A crash while a cron was running leaves status=true, which would block that cron forever.
+  await Cron.updateMany({ status: true }, { $set: { status: false } });
 
 };
 
@@ -58,24 +63,27 @@ const deleteTwoDaysLog = async () => {
     }
 };
 
+// Deletes tokens/<apikey> folders (and <apikey>.data.json files) that no
+// running/starting session uses and whose device is missing or Disconnected.
 const deleteEmptySessionsDir = async () => {
   try {
-    const sessionDirs = await fs.readdir("./tokens");
+    await fs.mkdir(TOKENS_DIR, { recursive: true });
+    const entries = await fs.readdir(TOKENS_DIR, { withFileTypes: true });
     const devices = await Device.find();
 
-    for (const dir of sessionDirs) {
-      const sessionPath = path.join(__dirname, `../tokens/${dir}`);
-      const stats = await fs.stat(sessionPath);
+    for (const entry of entries) {
+      const name = entry.isDirectory()
+        ? entry.name
+        : entry.name.endsWith(".data.json") ? entry.name.slice(0, -".data.json".length) : null;
+      if (!name) continue;
 
-      if (stats.isDirectory()) {
-        const apikey = dir.replace("auth_client-", "");
-        const scan = devices.find((device) => device.apikey === apikey);
+      const apikey = name.replace("auth_client-", "");
+      if (sessions[apikey] || pending[apikey]) continue; // in use
 
-        if (!scan || scan.status == 'Disconnected') {
-          await fs.rm(sessionPath, { recursive: true, force: true });
-          console.log(`Deleted unused session: ${dir}`);
-          continue;
-        }
+      const inUse = devices.some((device) => sessionFolderName(device.apikey) === apikey && device.status === "Connected");
+      if (!inUse) {
+        await removeSessionFiles(apikey);
+        console.log(`Deleted unused session: ${entry.name}`);
       }
     }
 
@@ -124,7 +132,8 @@ const runCronWithStatus = (cronName, cronFunction) => {
 export const runCrons = () =>{
 
 cron.schedule("0 */2 * * *", runCronWithStatus("Delete Logs", deleteTwoDaysLog));
-cron.schedule("0 */3 * * *", runCronWithStatus("Delete Session Dir", deleteEmptySessionsDir));
+cron.schedule("0 * * * *", runCronWithStatus("Delete Session Dir", deleteEmptySessionsDir));
+cron.schedule("*/5 * * * *", runCronWithStatus("Sync Device Status", syncDeviceStatus));
 // cron.schedule("* * * * *", runCronWithStatus("Delete Session Dir", deleteEmptySessionsDir));
 
 

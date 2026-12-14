@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@wppconnect-team/wppconnect": "^2.3.0",
+    "@wppconnect-team/wppconnect": "^2.4.8",
     "axios": "^1.13.4",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
@@ -17,7 +17,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js",
+    "dev": "node --env-file=.env.local server.js",
+    "webhook": "node webhook-mock/server.js"
   },
   "keywords": [],
   "author": "",
@@ -25,6 +28,7 @@
   "type": "module",
   "allowScripts": {
     "ngrok@5.0.0-beta.2": true,
-    "puppeteer@24.43.1": true
+    "puppeteer@24.43.1": true,
+    "puppeteer@25.19.0": true
   }
 }
