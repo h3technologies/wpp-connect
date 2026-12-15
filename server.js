@@ -2,7 +2,7 @@ import app from "./app.js";
 import http from "http";
 import connectDB from "./db/db.js";
 import { restoreSessions } from "./utils/whatsapp.utils.js";
-import { createCrons,runCrons } from "./utils/cron.utils.js";
+import { createCrons, runCrons } from "./utils/cron.utils.js";
 
 
 

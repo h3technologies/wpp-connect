@@ -12,11 +12,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 
-export const formatDate =(date)=> {
+export const formatDate = (date) => {
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = date.getFullYear();
-    
+
   let hours = date.getHours();
   const minutes = String(date.getMinutes()).padStart(2, '0');
   const ampm = hours >= 12 ? 'PM' : 'AM';
@@ -37,7 +37,7 @@ export const createCrons = async () => {
     const findCron = await Cron.findOne({ name: cronItem.name });
 
     if (!findCron) {
-      await Cron.create({ name: cronItem.name});
+      await Cron.create({ name: cronItem.name });
       console.log(`Cron created: ${cronItem.name}`);
     }
   }
@@ -48,19 +48,19 @@ export const createCrons = async () => {
 };
 
 const deleteTwoDaysLog = async () => {
-    try {
+  try {
 
-        const twoDaysAgo = new Date();
-        twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+    const twoDaysAgo = new Date();
+    twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
-        const result = await Message.deleteMany({
-            createdAt: { $lte: twoDaysAgo },
-        });
+    const result = await Message.deleteMany({
+      createdAt: { $lte: twoDaysAgo },
+    });
 
-        console.log(`Deleted ${result.deletedCount} messages older than 2 days`);
-    } catch (error) {
-        console.error("Error deleting 2 days old logs:", error.message);
-    }
+    console.log(`Deleted ${result.deletedCount} messages older than 2 days`);
+  } catch (error) {
+    console.error("Error deleting 2 days old logs:", error.message);
+  }
 };
 
 // Deletes tokens/<apikey> folders (and <apikey>.data.json files) that no
@@ -116,7 +116,7 @@ const runCronWithStatus = (cronName, cronFunction) => {
       console.error(`Error running cron ${cronName}:`, error.message);
     } finally {
       const endTime = new Date();
-      const durationMs = endTime - startTime; 
+      const durationMs = endTime - startTime;
       const durationSec = (durationMs / 1000).toFixed(2);
 
       cronEntry.status = false;
@@ -129,12 +129,12 @@ const runCronWithStatus = (cronName, cronFunction) => {
 
 
 
-export const runCrons = () =>{
+export const runCrons = () => {
 
-cron.schedule("0 */2 * * *", runCronWithStatus("Delete Logs", deleteTwoDaysLog));
-cron.schedule("0 * * * *", runCronWithStatus("Delete Session Dir", deleteEmptySessionsDir));
-cron.schedule("*/5 * * * *", runCronWithStatus("Sync Device Status", syncDeviceStatus));
-// cron.schedule("* * * * *", runCronWithStatus("Delete Session Dir", deleteEmptySessionsDir));
+  cron.schedule("0 */2 * * *", runCronWithStatus("Delete Logs", deleteTwoDaysLog));
+  cron.schedule("0 * * * *", runCronWithStatus("Delete Session Dir", deleteEmptySessionsDir));
+  cron.schedule("*/5 * * * *", runCronWithStatus("Sync Device Status", syncDeviceStatus));
+  // cron.schedule("* * * * *", runCronWithStatus("Delete Session Dir", deleteEmptySessionsDir));
 
 
 
